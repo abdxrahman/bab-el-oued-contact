@@ -81,7 +81,7 @@ function newRound(lb, quiet) {
   lb.over = false; lb.endAt = lb.cfg.time ? Date.now() + lb.cfg.time * 1000 : 0; lb.round = (lb.round || 0) + 1; lb.teamKills = [0, 0];
   for (const p of lb.values()) { p.kills = 0; p.deaths = 0; }
   // keep teams even between rounds
-  if (isTdm(lb)) { for (const p of lb.values()) p.team = null; for (const p of [...lb.values()].sort(() => Math.random() - .5)) p.team = pickTeam(lb, p); }
+  if (isTdm(lb)) { for (const p of lb.values()) if (!p.chose) p.team = null; for (const p of [...lb.values()].filter(p => !p.chose).sort(() => Math.random() - .5)) p.team = pickTeam(lb, p); }
   if (!quiet) broadcast(lb, { t: 'round', cfg: lb.cfg, left: lb.cfg.time, r: lb.round, teams: teamMap(lb), tk: lb.teamKills });
 }
 function rows(lb) { return [...lb.values()].map(p => ({ id: p.id, name: p.name, k: p.kills, d: p.deaths, tm: p.team })).sort((a, b) => b.k - a.k || a.d - b.d); }
@@ -191,6 +191,13 @@ function onMessage(p, txt) {
     // in team deathmatch a team kill scores nothing
     if (k && k !== p && !(isTdm(lb) && k.team === p.team)) { k.kills++; if (isTdm(lb) && (k.team === 0 || k.team === 1)) lb.teamKills[k.team]++; }
     broadcast(lb, m, p); if (isTdm(lb)) broadcast(lb, { t: 'tk', tk: lb.teamKills }); checkKills(lb);
+  }
+  else if (m.t === 'team') {
+    // a player picks their own team in team deathmatch (once every 3 seconds at most); they respawn on the new side
+    const tm = m.tm === 1 ? 1 : 0, now = Date.now();
+    if (!isTdm(lb) || lb.over || tm === p.team || now - (p.teamT || 0) < 3000) return;
+    p.team = tm; p.chose = true; p.teamT = now;
+    broadcast(lb, { t: 'team', id: p.id, tm });
   }
   else if (m.t === 'pg') { p.send(JSON.stringify({ t: 'pg', c: +m.c || 0 })); }
   else if (m.t === 'vc') {

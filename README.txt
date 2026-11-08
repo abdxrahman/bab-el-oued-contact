@@ -97,3 +97,27 @@ Q and E lean left and right round corners. G throws your grenade; hold G to open
 the wheel and pick Frag, Smoke, Molotov or Flashbang (move the mouse toward one,
 or press 1 to 4), then let go. Molotovs set the ground on fire for a few seconds.
 Flashbangs blind and deafen anyone who sees them go off, you included.
+
+LADDERS
+Some buildings have steel ladders on the street side. Walk into one to grab it:
+forward climbs while you face the wall, and walking off the roof edge at the top
+of a ladder takes you down. Jump lets go.
+
+DEATH CAM
+When you die the game replays what got you: the bullet in slow motion from the
+shooter to you, or the grenade's flight, then the camera circles your killer.
+Respawn takes 5 seconds.
+
+CHANGING TEAMS
+In team deathmatch, open the pause menu (Esc) and press JOIN RED TEAM or
+JOIN BLUE TEAM. You respawn on the new side. You can switch every 3 seconds.
+A side you pick stays yours between rounds.
+
+NEW GUNS
+SCAR-H, SA58 FAL, Kriss Vector, MP7A2, Scorpion EVO 3 and HK G28, in the loadout.
+
+SLOW WALK
+Caps Lock turns slow walk on, press it again to turn it off. You move slower and
+make no footsteps: other players do not hear you, and soldiers in single player
+do not notice you behind them. Soldiers now see in front of them and hear normal
+footsteps, sprinting and gunshots, so walking loudly or firing gives you away.
