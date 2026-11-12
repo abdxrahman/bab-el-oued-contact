@@ -182,8 +182,13 @@ function onMessage(p, txt) {
     return;
   }
   const lb = p.lobby; if (!lb) return;
+  if (m.k != null) { ack(p, +m.k, +m.h); delete m.k; delete m.h; }
   m.id = p.id;
-  if (m.t === 's') { p.state = m; broadcast(lb, m, p); }
+  if (m.t === 's') {
+    // positions are not relayed one by one: the newest one per player goes out in a single packet per tick (see the ticker below)
+    p.state = m; p.stateStr = JSON.stringify(Array.isArray(m.a) ? { id: p.id, a: m.a } : m); p.stateTick = TICK + 1;
+    const a = Array.isArray(m.a) ? m.a : m.p; if (Array.isArray(a)) { p.x = +a[0] || 0; p.z = +a[2] || 0; }
+  }
   else if (m.t === 'shot') broadcast(lb, m, p);
   else if (m.t === 'hit') { const to = lb.get(m.to); if (to && to !== p) to.send(JSON.stringify(m)); }
   else if (m.t === 'died') {
@@ -204,7 +209,14 @@ function onMessage(p, txt) {
     // voice: 40 ms of speech per message. Team radio goes to teammates only; everything else to the whole lobby, and each player's game makes it quieter with distance
     if (typeof m.d !== 'string' || m.d.length > 1600) return;
     const team = m.c === 't' && isTdm(lb), out = JSON.stringify({ t: 'vc', id: p.id, d: m.d, c: team ? 't' : 'a' });
-    for (const o of lb.values()) if (o !== p && (!team || o.team === p.team)) o.send(out);
+    for (const o of lb.values()) {
+      if (o === p || (team && o.team !== p.team)) continue;
+      // proximity voice only travels 34 m in the game, so players far away are not sent it; a congested player is skipped too
+      if (!team && p.x != null && o.x != null && (p.x - o.x) ** 2 + (p.z - o.z) ** 2 > VOICE_RANGE * VOICE_RANGE) continue;
+      if (!team && struggling(o)) continue;
+      if (backlog(o) > STATE_BACKLOG) continue;
+      o.send(out);
+    }
   }
   else if (m.t === 'nade') { if (!Array.isArray(m.p) || !Array.isArray(m.v)) return; broadcast(lb, { t: 'nade', id: p.id, k: ['smoke', 'molotov', 'flash'].includes(m.k) ? m.k : 'frag', p: m.p.slice(0, 3).map(Number), v: m.v.slice(0, 3).map(Number) }, p); }
   else if (m.t === 'proj') { if (!Array.isArray(m.p) || !Array.isArray(m.v)) return; broadcast(lb, { t: 'proj', id: p.id, k: m.k === 'rkt' ? 'rkt' : 'g40', i: String(m.i || '').slice(0, 40), w: String(m.w || '').slice(0, 12), p: m.p.slice(0, 3).map(Number), v: m.v.slice(0, 3).map(Number) }, p); }
@@ -212,6 +224,44 @@ function onMessage(p, txt) {
   else if (m.t === 'chat') { const x = cleanChat(m.x); if (!x) return; const t2 = Date.now(); if (t2 - (p.chatT || 0) < 400) return; p.chatT = t2; broadcast(lb, { t: 'chat', id: p.id, x }, p); }
   else if (m.t === 'cfg') { if (!p.host) return; lb.cfg = cleanCfg(m.cfg); newRound(lb); }
 }
+// ---------- position ticker ----------
+// 30 times a second every player gets one packet with the newest position of everyone who moved, instead of one
+// packet per player per update. Each packet carries a tick number that the game sends back, so the server knows
+// how far behind each connection is. A connection that falls behind gets fewer, fresher updates and no proximity
+// voice until it catches up: old positions are worthless, and a queue of them is what turns into seconds of ping.
+const TICK_MS = 33, STATE_BACKLOG = 24 * 1024, VOICE_BACKLOG = 12 * 1024, VOICE_RANGE = 45, SLOW_MS = 350, OK_MS = 220, STALL_MS = 2500, FAR = 70;
+let TICK = 0;
+const backlog = p => (p.sock && !p.sock.destroyed ? p.sock.writableLength : 0);
+// k is the tick of the newest packet the game has, h how long it held it before answering: the rest is travel time
+function ack(p, k, h) {
+  const q = p.sentQ; if (!Number.isFinite(k) || !q) return; const now = Date.now(); let at = 0;
+  while (q.length && q[0][0] <= k) at = q.shift()[1];
+  if (!at) return;
+  p.ackT = now; p.lagMs = Math.max(0, now - at - (Number.isFinite(h) ? Math.min(Math.max(h, 0), 5000) : 0));
+  if (p.lagMs > SLOW_MS) p.slow = true; else if (p.lagMs < OK_MS) p.slow = false;
+}
+const stalled = (p, now) => !!(p.sentQ && p.sentQ.length) && now - p.sentQ[0][1] > STALL_MS;
+const struggling = p => p.slow || stalled(p, Date.now()) || backlog(p) > VOICE_BACKLOG;
+setInterval(() => {
+  TICK++; const now = Date.now();
+  for (const lb of lobbies.values()) {
+    for (const o of lb.values()) {
+      const every = backlog(o) > STATE_BACKLOG || stalled(o, now) ? 10 : o.slow ? 3 : 1;
+      if (every > 1 && TICK % every) continue;
+      // players far from you (over 70 m) are updated 10 times a second instead of 30
+      const seen = o.seen || (o.seen = new Map()), parts = [];
+      for (const q of lb.values()) {
+        if (q === o || !q.stateStr || q.stateTick <= (seen.get(q.id) || 0)) continue;
+        if (o.x != null && q.x != null && (o.x - q.x) ** 2 + (o.z - q.z) ** 2 > FAR * FAR && (TICK + q.id) % 3) continue;
+        seen.set(q.id, q.stateTick); parts.push(q.stateStr);
+      }
+      if (!parts.length) continue;
+      const sq = o.sentQ || (o.sentQ = []); sq.push([TICK, now]); if (sq.length > 90) sq.shift();
+      o.send('{"t":"ss","k":' + TICK + ',"l":[' + parts.join(',') + ']}');
+    }
+  }
+}, TICK_MS);
+
 function leave(p) {
   const lb = p.lobby; if (!lb) return; p.lobby = null;
   if (lb.get(p.id) === p) { lb.delete(p.id); if (p.host) lb.hasHost = false; broadcast(lb, { t: 'leave', id: p.id }); console.log(`  ${p.name} left ${p.code} (${lb.size} playing)`); }

@@ -121,3 +121,22 @@ Caps Lock turns slow walk on, press it again to turn it off. You move slower and
 make no footsteps: other players do not hear you, and soldiers in single player
 do not notice you behind them. Soldiers now see in front of them and hear normal
 footsteps, sprinting and gunshots, so walking loudly or firing gives you away.
+
+LOWER PING
+The server now sends each player one packet 30 times a second with everyone's
+newest position, instead of one packet per player per update. Players standing
+still send almost nothing, players far away are updated less often, voice uses
+half the data, and proximity voice is only sent to players close enough to hear
+it. A player whose connection falls behind gets fewer, fresher updates until it
+catches up, instead of a queue that turns into seconds of ping.
+Ping still depends on distance: host the server close to the players.
+
+REALISM UPDATE
+Recoil: each gun climbs hardest on the first round and pulls sideways in its own
+repeating pattern. Crouching or lying down steadies it, moving makes it worse.
+Getting hit knocks your aim. Rounds passing close darken the screen edges.
+Movement: backing up and sidestepping are slower. C while sprinting slides.
+Space at a car or low wall vaults over it. Long drops slow you, very long drops hurt.
+Bullets: rifles and snipers go through one thin wall with reduced damage.
+Sound: walls in the way muffle sounds, rooms ring differently from the street,
+your shots echo back off far buildings, and near misses whizz past.
