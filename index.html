@@ -4148,6 +4148,9 @@ function explode(at,owner,o){o=o||{};const EK=o.k||1;
   for(const e of enemies){if(!e.alive)continue;const dd=Math.hypot(e.pos.x-at.x,e.pos.y+1-at.y,e.pos.z-at.z);if(dd>=RAD)continue;
     if(worldRay(at,new V3(e.pos.x-at.x,e.pos.y+1-at.y,e.pos.z-at.z).normalize(),dd,true))continue;
     e.hp-=Math.round((240*(1-dd/RAD)+20)*EK);e.suppress=2.5;e.lastFire=now;if(e.hp<=0){e.blastFrom=at.clone();kill(e,false);e.fallPush=2.4;}else{hitmarker(false);if(e.s.skinned)e.s.fl={part:'torso',t:0,s:1,k:1.3};}}
+  const mineB=owner==null||owner===NET.id;
+  if(MP&&NET.on&&mineB&&!MATCH.over)blastHits(at,RAD,EK,o.w||'frag');
+  if(MP&&NET.on&&!mineB)return;      // someone else's blast: their game tells us if it hit us
   const pd=Math.hypot(P.pos.x-at.x,P.pos.y+1-at.y,P.pos.z-at.z);
   if(pd<RAD&&P.alive&&!worldRay(at,new V3(P.pos.x-at.x,P.pos.y+1-at.y,P.pos.z-at.z).normalize(),pd,true)){if(MP&&NET.on){if(MATCH.over||now-(P.spawnAt==null?-9:P.spawnAt)<1.5)return;if(owner!=null&&owner!==NET.id&&sameTeam(NET.players.get(owner)))return;lastAtk={id:owner!=null?owner:NET.id,h:0,w:o.w||'frag'};}damagePlayer(Math.round(140*(1-pd/RAD)*EK),at);}
 }
@@ -4360,7 +4363,9 @@ function updateFires(dt){
     f.dmgT-=dt;
     if(f.dmgT<=0&&k>.2){f.dmgT=.25;
       const pd=Math.hypot(P.pos.x-f.p.x,P.pos.z-f.p.z);
-      if(P.alive&&pd<r&&Math.abs(P.pos.y-f.p.y)<1.3){
+      const mineF=f.owner==null||f.owner===NET.id;
+      if(MP&&NET.on&&mineF&&!MATCH.over)fireHits(f,r);
+      if(P.alive&&pd<r&&Math.abs(P.pos.y-f.p.y)<1.3&&!(MP&&NET.on&&!mineF)){
         if(!(MP&&NET.on&&(MATCH.over||(f.owner!=null&&f.owner!==NET.id&&sameTeam(NET.players.get(f.owner)))))){
           if(MP&&NET.on)lastAtk={id:f.owner!=null?f.owner:NET.id,h:0,w:'molotov'};damagePlayer(10,f.p);BURN.t=3.5;BURN.by=f.owner;}}
       for(const e of enemies){if(!e.alive)continue;const d=Math.hypot(e.pos.x-f.p.x,e.pos.z-f.p.z);if(d>r||Math.abs(e.pos.y-f.p.y)>1.3)continue;
@@ -4761,6 +4766,24 @@ function foleyTick(){
   if(swapTo!==_swapPrev){_swapPrev=swapTo;if(swapTo)play(SND.cloth,{gain:.3,rate:.85});}
 }
 
+/* ================= multiplayer blasts and fires: the thrower's game decides the damage ================= */
+const _bhD=new V3();
+function blastHits(at,RAD,EK,w){
+  for(const r of NET.players.values()){
+    if(!r.alive||sameTeam(r))continue;
+    const dx=r.pos.x-at.x,dy=r.pos.y+1-at.y,dz=r.pos.z-at.z,dd=Math.hypot(dx,dy,dz);if(dd>=RAD)continue;
+    if(worldRay(at,_bhD.set(dx,dy,dz).normalize(),dd,true))continue;
+    const d=Math.round(140*(1-dd/RAD)*EK);if(d<1)continue;
+    netSend({t:'hit',to:r.id,d,h:0,w,f:[+at.x.toFixed(2),+at.y.toFixed(2),+at.z.toFixed(2)]});hitmarker(false);
+  }
+}
+function fireHits(f,r){
+  for(const rm of NET.players.values()){
+    if(!rm.alive||sameTeam(rm))continue;
+    if(Math.hypot(rm.pos.x-f.p.x,rm.pos.z-f.p.z)>r||Math.abs(rm.pos.y-f.p.y)>1.3)continue;
+    netSend({t:'hit',to:rm.id,d:10,h:0,w:'molotov',f:[+f.p.x.toFixed(2),+f.p.y.toFixed(2),+f.p.z.toFixed(2)]});
+  }
+}
 /* ================= loadout screen ================= */
 let armFrom='menu',armSlot=1,THUMBS={};
 function saveLoadout(){try{localStorage.setItem('beo_loadout',JSON.stringify(LO));}catch(e){}}
@@ -4989,6 +5012,7 @@ function takeHit(m){
   if(!P.alive||state==='menu'||MATCH.over||now-(P.spawnAt==null?-9:P.spawnAt)<1.5)return;
   if(sameTeam(NET.players.get(m.id)))return;
   lastAtk={id:m.id,h:m.h,w:m.w,f:Array.isArray(m.f)?m.f:null};
+  if(m.w==='molotov'){BURN.t=3.5;BURN.by=m.id;}
   damagePlayer(+m.d||0,m.f?new V3(m.f[0],m.f[1],m.f[2]):P.pos.clone());
 }
 function netDied(){
