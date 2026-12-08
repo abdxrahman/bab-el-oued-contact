@@ -78,7 +78,7 @@ function pickTeam(lb, except) {
 function teamMap(lb) { const o = {}; for (const p of lb.values()) o[p.id] = p.team; return o; }
 const cleanChat = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, 120);
 function newRound(lb, quiet) {
-  lb.over = false; lb.endAt = lb.cfg.time ? Date.now() + lb.cfg.time * 1000 : 0; lb.round = (lb.round || 0) + 1; lb.teamKills = [0, 0];
+  lb.over = false; lb.brk = []; lb.endAt = lb.cfg.time ? Date.now() + lb.cfg.time * 1000 : 0; lb.round = (lb.round || 0) + 1; lb.teamKills = [0, 0];
   for (const p of lb.values()) { p.kills = 0; p.deaths = 0; }
   // keep teams even between rounds
   if (isTdm(lb)) { for (const p of lb.values()) if (!p.chose) p.team = null; for (const p of [...lb.values()].filter(p => !p.chose).sort(() => Math.random() - .5)) p.team = pickTeam(lb, p); }
@@ -177,12 +177,13 @@ function onMessage(p, txt) {
     p.id = nextId++; p.name = cleanName(m.name); p.lobby = lb; p.code = code; p.host = !!m.host; p.team = pickTeam(lb, p);
     p.send(JSON.stringify({ t: 'welcome', id: p.id, team: p.team, tk: lb.teamKills, players: [...lb.values()].map(o => ({ id: o.id, name: o.name, kills: o.kills, deaths: o.deaths, state: o.state, team: o.team })), cfg: lb.cfg, left: lb.endAt ? Math.max(0, (lb.endAt - Date.now()) / 1000) : 0, over: lb.over ? { w: isTdm(lb) ? (lb.teamKills[0] === lb.teamKills[1] ? '' : TEAM_NAMES[lb.teamKills[0] > lb.teamKills[1] ? 0 : 1] + ' team') : rows(lb)[0] ? rows(lb)[0].name : '', wt: isTdm(lb) ? (lb.teamKills[0] === lb.teamKills[1] ? -1 : lb.teamKills[0] > lb.teamKills[1] ? 0 : 1) : undefined, tk: lb.teamKills, rows: rows(lb), n: Math.max(1, Math.round((lb.nextAt - Date.now()) / 1000)) } : null }));
     lb.set(p.id, p);
+    if (lb.brk && lb.brk.length) p.send(JSON.stringify({ t: 'brk', l: lb.brk }));
     broadcast(lb, { t: 'join', id: p.id, name: p.name, team: p.team }, p);
     console.log(`  ${p.name} joined ${code} (${lb.size} playing)`);
     return;
   }
   const lb = p.lobby; if (!lb) return;
-  if (m.k != null) { ack(p, +m.k, +m.h); delete m.k; delete m.h; }
+  if (m.t === 's' && m.k != null) { ack(p, +m.k, +m.h); delete m.k; delete m.h; }
   m.id = p.id;
   if (m.t === 's') {
     // positions are not relayed one by one: the newest one per player goes out in a single packet per tick (see the ticker below)
@@ -220,7 +221,12 @@ function onMessage(p, txt) {
   }
   else if (m.t === 'nade') { if (!Array.isArray(m.p) || !Array.isArray(m.v)) return; broadcast(lb, { t: 'nade', id: p.id, k: ['smoke', 'molotov', 'flash'].includes(m.k) ? m.k : 'frag', p: m.p.slice(0, 3).map(Number), v: m.v.slice(0, 3).map(Number) }, p); }
   else if (m.t === 'proj') { if (!Array.isArray(m.p) || !Array.isArray(m.v)) return; broadcast(lb, { t: 'proj', id: p.id, k: m.k === 'rkt' ? 'rkt' : 'g40', i: String(m.i || '').slice(0, 40), w: String(m.w || '').slice(0, 12), p: m.p.slice(0, 3).map(Number), v: m.v.slice(0, 3).map(Number) }, p); }
-  else if (m.t === 'boom') { if (!Array.isArray(m.p)) return; broadcast(lb, { t: 'boom', id: p.id, i: String(m.i || '').slice(0, 40), w: String(m.w || '').slice(0, 12), p: m.p.slice(0, 3).map(Number) }, p); }
+  else if (m.t === 'boom') {
+    if (!Array.isArray(m.p)) return; const b = { t: 'boom', id: p.id, i: String(m.i || '').slice(0, 40), w: String(m.w || '').slice(0, 12), p: m.p.slice(0, 3).map(Number) };
+    broadcast(lb, b, p);
+    // holes blown in walls this round, so a player who joins later sees the same streets
+    if (b.w.startsWith('brk:') && b.p.every(Number.isFinite)) { (lb.brk || (lb.brk = [])).push([...b.p, b.w.slice(4)]); if (lb.brk.length > 90) lb.brk.shift(); }
+  }
   else if (m.t === 'chat') { const x = cleanChat(m.x); if (!x) return; const t2 = Date.now(); if (t2 - (p.chatT || 0) < 400) return; p.chatT = t2; broadcast(lb, { t: 'chat', id: p.id, x }, p); }
   else if (m.t === 'cfg') { if (!p.host) return; lb.cfg = cleanCfg(m.cfg); newRound(lb); }
 }

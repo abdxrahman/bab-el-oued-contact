@@ -94,9 +94,39 @@ The top left corner shows frames per second and your ping to the server.
 
 LEAN AND GRENADES
 Q and E lean left and right round corners. G throws your grenade; hold G to open
-the wheel and pick Frag, Smoke, Molotov or Flashbang (move the mouse toward one,
-or press 1 to 4), then let go. Molotovs set the ground on fire for a few seconds.
-Flashbangs blind and deafen anyone who sees them go off, you included.
+the wheel and pick Frag, Smoke, Molotov, Flashbang, C4 or Claymore (move the mouse
+toward one, or press 1 to 6), then let go. Molotovs set the ground on fire for a
+few seconds. Flashbangs blind and deafen anyone who sees them go off, you included.
+
+C4 AND CLAYMORES
+C4: press G to throw it. It sticks to the first wall, floor or car it touches.
+Press X to set off every charge you placed (or G again once you have none left in
+hand). On a phone, a DET button shows up while a charge is placed.
+Claymore: press G to set it on the floor in front of you, facing where you look.
+It arms after a second and a half and fires at the first enemy who walks in front
+of it. It does almost nothing to anyone behind it. You carry two of each.
+
+RPG-7
+The RPG-7 is back in the loadout. Rockets fly straight, drop a little, and arm
+after 5 metres.
+
+SCOOTERS
+Big sport scooters are parked on a few streets. Walk up to one and press F to get
+on, F again to get off (on a phone, the RIDE button). W opens the throttle, S
+brakes and then backs up slowly, A and D steer. The mouse still looks and aims, so
+you can shoot while riding, but only with your pistol: it comes out by itself when
+you get on, and your main gun comes back when you get off. Hitting a wall fast hurts, and riding into an enemy
+fast enough runs him down. Other players see you riding, and the scooters go back
+to their spots at the start of each round. F still uses the knife when no scooter
+is near (V always does).
+
+BREAKING WALLS
+Frags, M79 rounds, RPG rockets and C4 blow holes in walls, shop fronts and the
+walls inside the flats. Where there is a room or the street on both sides you can
+see, shoot and walk through the hole. A closed building only gets a dark broken
+cavity. C4 and rockets make the biggest holes. Everyone in the match sees the same
+holes, players who join late included (this needs the new server.js), and the
+walls come back at the start of each round. Whole buildings do not collapse.
 
 LADDERS
 Some buildings have steel ladders on the street side. Walk into one to grab it:
